@@ -26,7 +26,22 @@ Collect the following using Bash and Read tools:
 - Installed languages/runtimes: `which node python3 java go rustc 2>/dev/null`, versions via `--version`
 - Installed plugins: `~/.claude/plugins/installed_plugins.json` (if file doesn't exist, treat as 0 plugins installed and proceed normally)
 - Claude Code settings: `~/.claude/settings.json` (check hooks, permissions)
-- Existing MCP servers: `~/.mcp.json` and `.mcp.json` in current directory
+- Existing MCP servers: `~/.claude.json` (user and local scope) and `.mcp.json` (project scope). Both can hold tokens, so list server names only with the commands below and never print either file. If `jq` is missing, report MCP servers as "not checked":
+  ```bash
+  # user and local scope (local scope is keyed by the main checkout, even inside a worktree)
+  top=$(git rev-parse --show-toplevel 2>/dev/null || pwd -P)
+  main=$(git worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p')
+  jq -r --arg a "$top" --arg b "$main" \
+    '(.mcpServers // {} | keys[]), (.projects[$a, $b].mcpServers // {} | keys[])' \
+    "${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json" | sort -u
+  # project scope: Claude Code reads .mcp.json from the current directory and every parent
+  d=$PWD
+  while :; do
+    [ -f "$d/.mcp.json" ] && jq -r '.mcpServers // {} | keys[]' "$d/.mcp.json"
+    [ "$d" = / ] && break
+    d=$(dirname "$d")
+  done
+  ```
 
 **Additional (when run inside a git repo):**
 - Project type: check for `package.json`, `pom.xml`, `build.gradle`, `go.mod`, `Cargo.toml`, `requirements.txt`, `pyproject.toml`, etc.
